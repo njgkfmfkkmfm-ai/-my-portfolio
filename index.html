@@ -46,6 +46,7 @@
       line-height: 1.65;
       overflow-x: hidden;
       width: 100%;
+      padding-bottom: 76px;
       -webkit-font-smoothing: antialiased;
     }
 
@@ -759,6 +760,56 @@
       font-weight: 700;
     }
 
+    /* Floating Audio Toggle Pill */
+    .music-bar {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      z-index: 60;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      background: #181a1f;
+      color: #ffffff;
+      border: 1px solid #2e333d;
+      border-radius: 999px;
+      padding: 9px 15px;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 10px 25px -8px rgba(0, 0, 0, 0.25);
+      transition: transform 0.12s ease, background-color 0.15s ease;
+    }
+
+    .music-bar:hover {
+      background: #21242b;
+      transform: translateY(-1px);
+    }
+
+    .music-bar:active {
+      transform: scale(0.95);
+    }
+
+    .music-wave {
+      display: inline-flex;
+      align-items: flex-end;
+      gap: 2.5px;
+      height: 14px;
+    }
+
+    .music-wave i {
+      display: block;
+      width: 3px;
+      height: 5px;
+      border-radius: 2px;
+      background: var(--green);
+      transition: height 0.2s ease;
+    }
+
+    .music-bar.playing .music-wave i:nth-child(1) { height: 12px; }
+    .music-bar.playing .music-wave i:nth-child(2) { height: 7px; }
+    .music-bar.playing .music-wave i:nth-child(3) { height: 14px; }
+
     /* Footer */
     footer {
       border-top: 1px solid var(--border);
@@ -894,6 +945,13 @@
         padding: 18px;
       }
 
+      .music-bar {
+        right: 14px;
+        bottom: 14px;
+        padding: 8px 13px;
+        font-size: 12.5px;
+      }
+
       .footer-row {
         flex-direction: column;
         text-align: center;
@@ -902,6 +960,14 @@
   </style>
 </head>
 <body>
+
+  <!-- Background Audio -->
+  <audio id="bgMusic" src="https://files.catbox.moe/fajlwp.m4a" preload="auto" autoplay loop playsinline></audio>
+
+  <button type="button" class="music-bar" id="musicToggle" aria-label="Toggle background audio">
+    <span class="music-wave"><i></i><i></i><i></i></span>
+    <span id="musicLabel">Sound: Auto</span>
+  </button>
 
   <!-- Navbar -->
   <header>
@@ -1225,6 +1291,62 @@
     const navLinks = document.getElementById("navLinks");
     mobileBtn.addEventListener("click", () => navLinks.classList.toggle("active"));
     navLinks.querySelectorAll("a").forEach(a => a.addEventListener("click", () => navLinks.classList.remove("active")));
+
+    // Background Music Autoplay + Instant Unlock on First Interaction
+    const bgMusic = document.getElementById("bgMusic");
+    const musicToggle = document.getElementById("musicToggle");
+    const musicLabel = document.getElementById("musicLabel");
+    let userPaused = false;
+
+    function updateMusicUI(isPlaying) {
+      if (isPlaying) {
+        musicToggle.classList.add("playing");
+        musicLabel.textContent = "Playing";
+      } else {
+        musicToggle.classList.remove("playing");
+        musicLabel.textContent = "Sound: Off";
+      }
+    }
+
+    async function attemptPlay() {
+      if (userPaused) return;
+      try {
+        bgMusic.muted = false;
+        await bgMusic.play();
+        updateMusicUI(true);
+      } catch (err) {
+        updateMusicUI(false);
+      }
+    }
+
+    window.addEventListener("DOMContentLoaded", attemptPlay);
+    window.addEventListener("load", attemptPlay);
+
+    const unlockEvents = ["click", "touchstart", "pointerdown", "scroll", "keydown"];
+    function unlockAudio() {
+      if (!userPaused && bgMusic.paused) {
+        attemptPlay();
+      }
+      if (!bgMusic.paused || userPaused) {
+        unlockEvents.forEach(ev => window.removeEventListener(ev, unlockAudio));
+      }
+    }
+    unlockEvents.forEach(ev => window.addEventListener(ev, unlockAudio, { passive: true }));
+
+    musicToggle.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (bgMusic.paused) {
+        userPaused = false;
+        attemptPlay();
+      } else {
+        userPaused = true;
+        bgMusic.pause();
+        updateMusicUI(false);
+      }
+    });
+
+    bgMusic.addEventListener("play", () => updateMusicUI(true));
+    bgMusic.addEventListener("pause", () => updateMusicUI(false));
 
     // Typewriter Code Animation
     const codeTokens = [
